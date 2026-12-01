@@ -34,7 +34,7 @@ class BlmPayClient {
     _hmacSecret = (hmacSecret?.trim().isNotEmpty ?? false) ? hmacSecret!.trim() : null;
     this.apiVersion = (apiVersion?.trim().isNotEmpty ?? false)
         ? apiVersion!.trim().toLowerCase()
-        : (_hmacSecret != null ? 'v2' : 'v1');
+        : 'v2';
 
     if (this.apiVersion != 'v1' && this.apiVersion != 'v2') {
       throw ArgumentError('BLMPay apiVersion must be v1 or v2.');
@@ -46,6 +46,10 @@ class BlmPayClient {
     final configuredBase = (baseUrl?.trim().isNotEmpty ?? false)
         ? baseUrl!.trim()
         : 'https://pay.blmtec.co.tz/api/${this.apiVersion}';
+    final base = Uri.tryParse(configuredBase);
+    if (base == null || base.scheme != 'https' || base.host.isEmpty || base.userInfo.isNotEmpty || base.hasQuery || base.hasFragment) {
+      throw ArgumentError('BLMPay baseUrl must be a valid HTTPS API URL.');
+    }
     this.baseUrl = configuredBase.replaceFirst(RegExp(r'/$'), '');
   }
 
@@ -103,19 +107,19 @@ class BlmPayClient {
     if (apiVersion == 'v2') {
       final timestamp = (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
       final nonce = _generateNonce();
-      final target = uri.path + (uri.hasQuery ? '?${uri.query}' : '');
+      final target = uri.toString().substring(uri.origin.length);
       final bodyHash = sha256.convert(utf8.encode(rawBody)).toString();
       final canonical = '$httpMethod\n$target\n$timestamp\n$nonce\n$bodyHash';
       final signature = Hmac(sha256, utf8.encode(_hmacSecret!))
           .convert(utf8.encode(canonical))
           .toString();
 
-      headers['Authorization'] = 'BLMPay-HMAC $apiKey';
+      headers['Authorization'] = 'BLMPay-HMAC ${apiKey.trim()}';
       headers['X-BLMPay-Timestamp'] = timestamp;
       headers['X-BLMPay-Nonce'] = nonce;
       headers['X-BLMPay-Signature'] = signature;
     } else {
-      headers['Authorization'] = 'Bearer $apiKey';
+      headers['Authorization'] = 'Bearer ${apiKey.trim()}';
     }
 
     if (_integrationOrigin != null) {
@@ -129,21 +133,14 @@ class BlmPayClient {
     }
 
     try {
-      late http.Response response;
-      switch (httpMethod) {
-        case 'POST':
-          response = await _http.post(uri,headers:headers,body:body == null ? null : rawBody).timeout(timeout);
-          break;
-        case 'DELETE':
-          response = await _http.delete(uri,headers:headers,body:body == null ? null : rawBody).timeout(timeout);
-          break;
-        default:
-          response = await _http.get(uri,headers:headers).timeout(timeout);
-      }
+      final request = http.Request(httpMethod, uri)..followRedirects = false;
+      request.headers.addAll(headers);
+      if (body != null) request.bodyBytes = utf8.encode(rawBody);
+      final response = await _http.send(request).then(http.Response.fromStream).timeout(timeout);
 
       dynamic decoded;
       try {
-        decoded = jsonDecode(response.body);
+        decoded = jsonDecode(utf8.decode(response.bodyBytes));
       } catch (_) {
         throw BlmPayException('BLMPay returned invalid JSON.',statusCode:response.statusCode,response:response.body);
       }
