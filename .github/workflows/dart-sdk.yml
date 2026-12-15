@@ -16,5 +16,6 @@ jobs:
           persist-credentials: false
       - uses: dart-lang/setup-dart@v1
       - run: dart pub get
-      - run: dart analyze example tool
+      - run: dart analyze example
+      - run: dart analyze tool
       - run: dart run tool/smoke_test.dart
