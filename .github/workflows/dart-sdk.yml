@@ -1,0 +1,20 @@
+name: Dart SDK checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart analyze example tool
+      - run: dart run tool/smoke_test.dart
