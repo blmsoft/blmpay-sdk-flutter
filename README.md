@@ -1,6 +1,6 @@
 # BLMPay Dart / Flutter SDK
 
-> **API V1 deprecation notice:** BLMPay API v1 is legacy and is scheduled to be retired on **10 December 2026 at 23:59 EAT (final deadline; no further extensions)**. New integrations must use **API v2 HMAC**.
+> **Use API v2 HMAC.** The API v1 migration deadline was **10 December 2026 at 23:59 EAT**. Do not use the legacy Bearer mode for live integrations.
 
 Official Dart and Flutter SDK for BLMPay API v2.
 
@@ -16,11 +16,9 @@ dependencies:
       ref: main
 ```
 
-Then run:
+Then run `flutter pub get` for a Flutter project or `dart pub get` for a Dart backend.
 
-```bash
-flutter pub get
-```
+To run this repository’s read-only example from a trusted Dart server or development machine, provide `BLMPAY_API_KEY`, `BLMPAY_API_SECRET`, and `BLMPAY_INTEGRATION_ORIGIN` as runtime environment variables using your server's secret storage, then run `dart run example/main.dart`. The example calls the configured BLMPay API; do not use production credentials for testing.
 
 Example (trusted Dart backend only; never compile merchant credentials into a Flutter client):
 
@@ -44,13 +42,13 @@ X-BLMPay-Origin: https://api.example.com
 
 Use the same HTTPS host saved on the API key in BLMPay. A mismatched host may return `403 integration_domain_not_allowed`; a restricted key without an identifiable origin may return `403 integration_origin_required`.
 
-Restricted-domain checks remain active in API v2 as a secondary security layer. Existing v1 keys remain available only during the migration period.
+Restricted-domain checks remain active in API v2 as a secondary security layer.
 
 ## API v2 signing
 
 API v2 uses HMAC-SHA256 with a timestamp, unique nonce and SHA-256 hash of the exact raw request body. The SDK generates and signs these values automatically.
 
-Legacy v1 Bearer integrations may continue temporarily by setting `apiVersion: 'v1'` and omitting the HMAC secret. Migrate before **10 December 2026 at 23:59 EAT (final deadline; no further extensions)**.
+New and migrated integrations must supply `hmacSecret`; the SDK defaults to v2 and rejects a missing secret before sending a request.
 
 ## Important mobile security
 
@@ -73,6 +71,6 @@ MIT License. Powered by BLMSoft.
 
 ## Static and Dynamic Outbound IP (API v2)
 
-Choose Static Outbound IP for a fixed server IP, or Dynamic Outbound IP for serverless backends such as Supabase Edge Functions and Lovable integrations. Dynamic access must be enabled by BLMPay administration and individually approved by a Super Admin. It requires an approved HTTPS integration origin and HMAC credentials. Only collection:read and collection:create are permitted; payouts, recipient lookup, USDT and account-wide webhook changes are prohibited. Withdraw funds through the BLMPay dashboard. Never put the HMAC secret in frontend code, an APK or IPA. The API server enforces these restrictions; an SDK cannot grant additional scopes.
+Choose Static Outbound IP for a fixed server IP, or Dynamic Outbound IP for serverless backends such as Supabase Edge Functions and Lovable integrations. Dynamic access must be enabled by BLMPay administration and individually approved by a Super Admin. It requires an approved HTTPS integration origin and HMAC credentials. For payment collection, request the `collection:read` and `collection:create` scopes as needed. Dynamic keys do not allow payouts, recipient lookup, USDT withdrawals, or account-wide webhook management. For USDT deposits, verify the scopes actually approved on your key before integrating. Withdraw funds through the BLMPay dashboard. Never put the HMAC secret in frontend code, an APK or IPA. The API server enforces these restrictions; an SDK cannot grant additional scopes.
 
-Send Authorization: BLMPay-HMAC <public_key> and the timestamp, nonce, signature and configured X-BLMPay-Origin headers over HTTPS. Do not follow redirects for signed requests: sign the exact transmitted path, query and raw UTF-8 body. If hmac_required occurs despite sending Authorization, check reverse proxy / Apache / PHP header forwarding; never switch to Bearer or disable TLS verification to work around it.
+Send `Authorization: BLMPay-HMAC <public_key>` and the timestamp, nonce, signature and configured X-BLMPay-Origin headers over HTTPS. Do not follow redirects for signed requests: sign the exact transmitted path, query and raw UTF-8 body. If hmac_required occurs despite sending Authorization, check reverse proxy / Apache / PHP header forwarding; never switch to Bearer or disable TLS verification to work around it.
